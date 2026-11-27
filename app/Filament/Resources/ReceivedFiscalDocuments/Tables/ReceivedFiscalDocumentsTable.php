@@ -42,6 +42,13 @@ class ReceivedFiscalDocumentsTable
                 'remittanceGroups.viagem.veiculo',
             ]))
             ->defaultSort('id', 'desc')
+            ->searchable([
+                fn (Builder $query, string $search): Builder => $query
+                    ->whereHas('saleGroups.viagem', fn (Builder $query): Builder => $query
+                        ->where('numero_viagem', 'like', "%{$search}%"))
+                    ->orWhereHas('remittanceGroups.viagem', fn (Builder $query): Builder => $query
+                        ->where('numero_viagem', 'like', "%{$search}%")),
+            ])
             ->columns([
                 TextColumn::make('id')->label('ID')->sortable()->toggleable(),
                 TextColumn::make('tipo_documento')

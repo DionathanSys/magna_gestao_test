@@ -8,12 +8,14 @@ use App\Models\DocumentoFrete;
 use App\Models\IncomingEmailAttachment;
 use App\Services\DocumentoFrete\DocumentoFreteService;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class CteReturnDocumentService
 {
     public function __construct(
         protected CteXmlParser $parser,
         protected CteEmailRequestService $requestService,
+        protected DocumentoFreteService $documentoFreteService,
     ) {}
 
     public function processAttachment(CteEmailRequest $request, IncomingEmailAttachment $attachment): void
@@ -67,11 +69,17 @@ class CteReturnDocumentService
                 'numero_documento' => $documentoFrete['numero_documento'],
             ]);
 
-            $createdDocument = (new DocumentoFreteService)->criarDocumentoFrete($documentoFrete);
+            $createdDocument = $this->documentoFreteService->criarDocumentoFrete($documentoFrete);
 
-            if ($createdDocument instanceof DocumentoFrete) {
-                $createdDocument->update(['cte_email_request_id' => $request->id]);
+            if (! $createdDocument instanceof DocumentoFrete) {
+                throw new RuntimeException(sprintf(
+                    'Documento de frete do CT-e %s não foi registrado: %s',
+                    $documentoFrete['numero_documento'],
+                    $this->documentoFreteService->getMessage() ?: 'falha desconhecida',
+                ));
             }
+
+            $createdDocument->update(['cte_email_request_id' => $request->id]);
 
             $attachment->update([
                 'status' => 'processed',

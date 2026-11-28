@@ -51,7 +51,7 @@ class DispersaoMedia extends StatsOverviewWidget
 
                 return $query;
             })
-            ->where('considerar_relatorio', true)
+            ->where('ignorar', false)
             ->get();
 
         $countViagensNaoConsideradas = Viagem::query()
@@ -84,7 +84,7 @@ class DispersaoMedia extends StatsOverviewWidget
 
                 return $query;
             })
-            ->where('considerar_relatorio', false)
+            ->where('ignorar', true)
             ->count();
 
         $totalViagens = $viagens->count();

@@ -146,7 +146,7 @@ class DocumentControlDashboardTest extends TestCase
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Livewire::test(ControleDocumental::class)
-            ->set('startDate', '2026-11-01')->set('endDate', '2026-11-30')->call('refreshDashboard')
+            ->set('data.period', '01/11/2026 - 30/11/2026')->call('refreshDashboard')
             ->assertSee('ABC1D23')->assertSee('456')->assertSee('2.700,00');
 
         $this->insert('received_fiscal_documents', ['id' => 20, 'status' => 'parsed', 'numero_nota' => '789']);
@@ -205,10 +205,24 @@ class DocumentControlDashboardTest extends TestCase
         Livewire::test(ControleDocumental::class)
             ->assertSee('Últimos 5 grupos de notas')
             ->assertSee('Valores das viagens por veículo')
-            ->set('startDate', '2026-11-20')
-            ->set('endDate', '2026-11-01')
+            ->set('data.period', '20/11/2026 - 01/11/2026')
             ->call('refreshDashboard')
-            ->assertHasErrors(['endDate' => 'after_or_equal']);
+            ->assertHasErrors(['data.period']);
+    }
+
+    public function test_date_range_updates_the_applied_period_and_rejects_invalid_calendar_dates(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(ControleDocumental::class)
+            ->set('data.period', '01/11/2026 - 30/11/2026')
+            ->call('refreshDashboard')
+            ->assertHasNoErrors()
+            ->assertSet('appliedPeriod', ['2026-11-01', '2026-11-30'])
+            ->set('data.period', '31/11/2026 - 01/12/2026')
+            ->call('refreshDashboard')
+            ->assertHasErrors(['data.period'])
+            ->assertSet('appliedPeriod', ['2026-11-01', '2026-11-30']);
     }
 
     private function insert(string $table, array $attributes): void

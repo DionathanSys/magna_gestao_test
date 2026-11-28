@@ -11,8 +11,11 @@ use App\Services\MailInbound\DocumentControlDashboardService;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
+use Filament\Schemas\Schema;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Malzariey\FilamentDaterangepickerFilter\Fields\DateRangePicker;
 use UnitEnum;
 
 class ControleDocumental extends Page
@@ -29,28 +32,52 @@ class ControleDocumental extends Page
 
     protected string $view = 'filament.pages.controle-documental';
 
-    public string $startDate;
-
-    public string $endDate;
+    public ?array $data = [];
 
     #[Locked]
     public array $appliedPeriod = [];
 
     public function mount(): void
     {
-        $this->startDate = now()->startOfMonth()->toDateString();
-        $this->endDate = now()->toDateString();
-        $this->appliedPeriod = [$this->startDate, $this->endDate];
+        $this->appliedPeriod = [now()->startOfMonth()->toDateString(), now()->toDateString()];
+        $this->form->fill([
+            'period' => now()->startOfMonth()->format('d/m/Y').' - '.now()->format('d/m/Y'),
+        ]);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            DateRangePicker::make('period')
+                ->label('Período de acompanhamento')
+                ->format('d/m/Y')
+                ->autoApply()
+                ->alwaysShowCalendar()
+                ->firstDayOfWeek(1)
+                ->disableClear()
+                ->required(),
+        ])->statePath('data');
     }
 
     public function refreshDashboard(): void
     {
-        $this->validate([
-            'startDate' => ['required', 'date_format:Y-m-d'],
-            'endDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:startDate'],
-        ]);
+        $state = $this->form->getState();
 
-        $this->appliedPeriod = [$this->startDate, $this->endDate];
+        try {
+            [$start, $end] = explode(' - ', (string) $state['period'], 2) + [null, null];
+            $from = CarbonImmutable::createFromFormat('!d/m/Y', $start);
+            $until = CarbonImmutable::createFromFormat('!d/m/Y', $end);
+
+            if ($from->format('d/m/Y') !== $start || $until->format('d/m/Y') !== $end || $until->lt($from)) {
+                throw new \InvalidArgumentException;
+            }
+        } catch (\Throwable) {
+            throw ValidationException::withMessages([
+                'data.period' => 'Selecione um intervalo válido, com a data final igual ou posterior à inicial.',
+            ]);
+        }
+
+        $this->appliedPeriod = [$from->toDateString(), $until->toDateString()];
         unset($this->dashboard);
     }
 

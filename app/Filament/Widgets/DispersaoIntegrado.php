@@ -61,7 +61,7 @@ class DispersaoIntegrado extends BaseWidget
 
                         return $query;
                     })
-                    ->where('considerar_relatorio', true)
+                    ->where('ignorar', false)
                     ->sum('km_rodado');
 
                 $results = DB::table('cargas_viagem')
@@ -79,7 +79,7 @@ class DispersaoIntegrado extends BaseWidget
                     )
                     ->join('integrados', 'cargas_viagem.integrado_id', '=', 'integrados.id')
                     ->join('viagens', 'cargas_viagem.viagem_id', '=', 'viagens.id')
-                    ->where('viagens.considerar_relatorio', true)
+                    ->where('viagens.ignorar', false)
                     ->when($veiculoId, function ($query, $veiculoId) {
                         return $query->where('viagens.veiculo_id', $veiculoId);
                     })

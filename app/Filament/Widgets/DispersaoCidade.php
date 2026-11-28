@@ -53,7 +53,7 @@ class DispersaoCidade extends TableWidget
                 }
 
                 // km_rodado total (aplica mesmos filtros para o cálculo do percentual sobre o total)
-                $kmRodadoQuery = Viagem::query()->where('considerar_relatorio', true);
+                $kmRodadoQuery = Viagem::query()->where('ignorar', false);
                 if ($veiculoId) {
                     $kmRodadoQuery->where('veiculo_id', $veiculoId);
                 }
@@ -75,7 +75,7 @@ class DispersaoCidade extends TableWidget
                     )
                     ->join('integrados', 'cargas_viagem.integrado_id', '=', 'integrados.id')
                     ->join('viagens', 'cargas_viagem.viagem_id', '=', 'viagens.id')
-                    ->where('viagens.considerar_relatorio', true)
+                    ->where('viagens.ignorar', false)
                     ->when($veiculoId, function ($query, $veiculoId) {
                         $query->where('viagens.veiculo_id', $veiculoId);
                     })

@@ -1,207 +1,251 @@
 <x-filament-panels::page>
-    <x-filament::section heading="Período de acompanhamento">
-        <form wire:submit="refreshDashboard" class="flex flex-wrap items-end gap-4">
-            <div>
-                <label for="document-start" class="text-sm font-medium">De</label>
-                <x-filament::input.wrapper>
-                    <x-filament::input type="date" id="document-start" wire:model="startDate" required />
-                </x-filament::input.wrapper>
-                @error('startDate') <p class="text-sm text-danger-600">{{ $message }}</p> @enderror
-            </div>
-            <div>
-                <label for="document-end" class="text-sm font-medium">Até</label>
-                <x-filament::input.wrapper>
-                    <x-filament::input type="date" id="document-end" wire:model="endDate" required />
-                </x-filament::input.wrapper>
-                @error('endDate') <p class="text-sm text-danger-600">{{ $message }}</p> @enderror
-            </div>
-            <x-filament::button type="submit" icon="heroicon-o-arrow-path" wire:loading.attr="disabled">Atualizar</x-filament::button>
-        </form>
-        <p class="mt-3 text-sm text-gray-500">Contagens e registros recentes usam a data de entrada no sistema. Valores usam a competência das viagens e incluem os documentos vinculados, mesmo quando recebidos depois. Somente o fluxo de notas recebidas é considerado nas solicitações e nos valores.</p>
-    </x-filament::section>
-
     @php
         $dashboard = $this->dashboard;
-        $titles = ['emails' => 'E-mails recebidos', 'notes' => 'Notas recebidas', 'groups' => 'Grupos de notas', 'requests' => 'Solicitações de CT-e'];
-        $pendingLabels = [
-            'unpaired_notes' => 'Notas sem par',
-            'groups_without_trip' => 'Grupos sem viagem',
-            'trips_without_request' => 'Viagens sem solicitação ativa',
-            'awaiting_return' => 'Solicitações aguardando conclusão do retorno',
-            'completed_without_document' => 'Concluídas sem documento de frete',
-            'failed_requests' => 'Solicitações com falha',
-        ];
         $money = fn ($value) => 'R$ '.number_format($value, 2, ',', '.');
+        $summaries = [
+            'emails' => ['title' => 'E-mails recebidos', 'icon' => 'heroicon-o-envelope', 'accent' => 'indigo'],
+            'notes' => ['title' => 'Notas recebidas', 'icon' => 'heroicon-o-document-duplicate', 'accent' => 'teal'],
+            'groups' => ['title' => 'Grupos de notas', 'icon' => 'heroicon-o-link', 'accent' => 'amber'],
+            'requests' => ['title' => 'Solicitações de CT-e', 'icon' => 'heroicon-o-paper-airplane', 'accent' => 'indigo'],
+        ];
+        $pendingLabels = [
+            'unpaired_notes' => ['label' => 'Notas sem par', 'hint' => 'Aguardando venda ou remessa', 'icon' => 'heroicon-o-document-duplicate'],
+            'groups_without_trip' => ['label' => 'Grupos sem viagem', 'hint' => 'Dados ou criação pendentes', 'icon' => 'heroicon-o-link'],
+            'trips_without_request' => ['label' => 'Viagens sem solicitação ativa', 'hint' => 'Verifique os dados para emissão', 'icon' => 'heroicon-o-truck'],
+            'awaiting_return' => ['label' => 'Aguardando retorno do CT-e', 'hint' => 'Solicitações enviadas ou em processamento', 'icon' => 'heroicon-o-clock'],
+            'completed_without_document' => ['label' => 'Concluídas sem documento', 'hint' => 'Conferência do resultado necessária', 'icon' => 'heroicon-o-exclamation-triangle'],
+            'failed_requests' => ['label' => 'Solicitações com falha', 'hint' => 'Consulte o erro e reavalie o envio', 'icon' => 'heroicon-o-exclamation-circle'],
+        ];
+        $activeQueues = count(array_filter($dashboard['pending']));
     @endphp
 
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        @foreach($titles as $entity => $title)
-            <x-filament::section :heading="$title">
-                <div class="mb-3 text-3xl font-bold">{{ number_format(array_sum($dashboard['statuses'][$entity]), 0, ',', '.') }}</div>
-                <dl class="space-y-2 text-sm">
-                    @forelse($dashboard['statuses'][$entity] as $status => $count)
-                        <div class="flex justify-between gap-3">
-                            <dt>{{ $this->statusLabel($status) }}</dt><dd class="font-semibold">{{ $count }}</dd>
-                        </div>
-                    @empty
-                        <p class="text-gray-500">Nenhum registro no período.</p>
-                    @endforelse
-                </dl>
-                <x-filament::link :href="$this->resourceUrl($entity)" class="mt-4">Consultar {{ mb_strtolower($title) }}</x-filament::link>
-            </x-filament::section>
-        @endforeach
-    </div>
+    <div class="dc-dashboard" wire:loading.class="opacity-60" wire:target="refreshDashboard">
+        <section class="dc-toolbar" aria-label="Filtros do dashboard">
+            <div>
+                <span class="dc-eyebrow"><x-filament::icon icon="heroicon-o-squares-2x2" /> Central de acompanhamento</span>
+                <h2>Do recebimento à emissão.</h2>
+                <p>Notas, viagens e CT-es conectados em uma única visão.</p>
+            </div>
+            <form wire:submit="refreshDashboard" class="dc-filter">
+                <div class="dc-filter-field">{{ $this->form }}</div>
+                <x-filament::button type="submit" icon="heroicon-o-arrow-path" wire:loading.attr="disabled">Atualizar</x-filament::button>
+            </form>
+        </section>
 
-    <x-filament::section heading="Pendências do período" description="Indicadores independentes: a mesma operação pode aparecer em mais de uma etapa. As listagens de consulta permitem tratar os registros.">
-        <div class="grid gap-4 md:grid-cols-3">
-            @foreach($pendingLabels as $key => $label)
-                <div class="rounded-lg bg-gray-50 p-4 dark:bg-white/5">
-                    <p class="text-sm text-gray-500">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-semibold">{{ $dashboard['pending'][$key] }}</p>
-                    @if($dashboard['pending'][$key])
-                        <details class="mt-3 text-sm">
-                            <summary class="cursor-pointer">Ver até 5 pendências mais antigas</summary>
-                            <ul class="mt-2 space-y-2">
-                                @foreach($dashboard['pendingRecords'][$key] as $record)
-                                    @php
-                                        $entity = match($key) { 'unpaired_notes' => 'notes', 'groups_without_trip' => 'groups', 'trips_without_request' => 'trips', default => 'requests' };
-                                        $reference = match($key) { 'unpaired_notes' => 'Nota '.$record->numero_nota, 'groups_without_trip' => 'Grupo #'.$record->id, 'trips_without_request' => 'Viagem '.$record->numero_viagem, default => 'Solicitação #'.$record->id };
-                                    @endphp
-                                    <li><x-filament::link :href="$this->resourceUrl($entity, $record->id)">{{ $reference }}</x-filament::link><p class="text-xs text-gray-500">{{ $record->created_at?->format('d/m/Y H:i') }}</p></li>
-                                @endforeach
-                            </ul>
-                        </details>
-                    @endif
-                </div>
+        <div class="dc-columns">
+            @foreach($summaries as $entity => $summary)
+                <section class="dc-card dc-stat" data-accent="{{ $summary['accent'] }}" aria-label="{{ $summary['title'] }} por status">
+                    <div class="dc-stat-top">
+                        <div>
+                            <h2 class="dc-stat-label">{{ $summary['title'] }}</h2>
+                            <p class="dc-stat-value dc-number">{{ number_format(array_sum($dashboard['statuses'][$entity]), 0, ',', '.') }}</p>
+                        </div>
+                        <span class="dc-stat-icon"><x-filament::icon :icon="$summary['icon']" /></span>
+                    </div>
+                    <div class="dc-stat-footer">
+                        @forelse($dashboard['statuses'][$entity] as $status => $count)
+                            <x-document-control.status :status="$status" :label="$this->statusLabel($status)" :count="$count" />
+                        @empty
+                            <span class="dc-timestamp">Sem movimentação no período</span>
+                        @endforelse
+                        <a href="{{ $this->resourceUrl($entity) }}" class="dc-text-link" aria-label="Consultar {{ $summary['title'] }}">Consultar <x-filament::icon icon="heroicon-m-arrow-up-right" /></a>
+                    </div>
+                </section>
             @endforeach
         </div>
-    </x-filament::section>
 
-    <x-filament::section heading="Últimos 5 grupos de notas — rastreabilidade" description="Par obrigatório de venda e remessa, viagem, solicitação e documentos de frete relacionados.">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead><tr class="border-b border-gray-200 dark:border-white/10">
-                    @foreach(['Grupo / entrada', 'Venda / remessa', 'Integrado / veículo', 'Viagem / agrupamento', 'Status / pendência', 'Solicitações / documentos de frete'] as $heading)
-                        <th class="p-3">{{ $heading }}</th>
-                    @endforeach
-                </tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
+        <div class="dc-columns">
+            <x-document-control.panel class="dc-feed-card" title="Grupos de notas" description="Últimos 5 grupos de notas · venda + remessa" icon="heroicon-o-link" :href="$this->resourceUrl('groups')">
+                <div class="dc-list">
                     @forelse($dashboard['recentGroups'] as $group)
-                        <tr>
-                            <td class="p-3"><x-filament::link :href="$this->resourceUrl('groups', $group->id)">#{{ $group->id }}</x-filament::link><p class="text-xs text-gray-500">{{ $group->created_at?->format('d/m/Y H:i') }}</p></td>
-                            <td class="p-3">
-                                <p>Venda: @if($group->saleDocument)<x-filament::link :href="$this->resourceUrl('notes', $group->saleDocument->id)">{{ $group->sale_number }}</x-filament::link>@else — @endif</p>
-                                <p>Remessa: @if($group->remittanceDocument)<x-filament::link :href="$this->resourceUrl('notes', $group->remittanceDocument->id)">{{ $group->remittance_number }}</x-filament::link>@else — @endif</p>
-                            </td>
-                            <td class="p-3">{{ $group->integrado?->nome ?? '—' }}<p class="text-xs text-gray-500">{{ $group->viagem?->veiculo?->placa ?? 'Sem veículo' }}</p></td>
-                            <td class="p-3">
+                        <article class="dc-item">
+                            <div class="dc-item-top">
+                                <a href="{{ $this->resourceUrl('groups', $group->id) }}" class="dc-item-title">Grupo #{{ $group->id }}</a>
+                                <x-document-control.status :status="$group->status" :label="$this->statusLabel($group->status)" />
+                            </div>
+                            <div class="dc-note-pair">
+                                @if($group->saleDocument)
+                                    <a href="{{ $this->resourceUrl('notes', $group->saleDocument->id) }}" class="dc-note-link"><span>Venda</span> {{ $group->sale_number ?: '—' }}</a>
+                                @else <span class="dc-note-link"><span>Venda</span> Pendente</span> @endif
+                                <x-filament::icon icon="heroicon-m-plus" />
+                                @if($group->remittanceDocument)
+                                    <a href="{{ $this->resourceUrl('notes', $group->remittanceDocument->id) }}" class="dc-note-link"><span>Remessa</span> {{ $group->remittance_number ?: '—' }}</a>
+                                @else <span class="dc-note-link"><span>Remessa</span> Pendente</span> @endif
+                            </div>
+                            <div class="dc-meta">
+                                <span><x-filament::icon icon="heroicon-o-truck" /> {{ $group->viagem?->veiculo?->placa ?? 'Sem veículo' }}</span>
                                 @if($group->viagem)
-                                    <x-filament::link :href="$this->resourceUrl('trips', $group->viagem_id)">{{ $group->viagem->numero_viagem }}</x-filament::link>
-                                    <p class="text-xs text-gray-500">{{ $group->viagem->documento_transporte }}</p>
-                                @else Sem viagem @endif
-                            </td>
-                            <td class="p-3">
-                                <x-filament::badge>{{ $this->statusLabel($group->status) }}</x-filament::badge>
-                                <p class="mt-2 text-xs">{{ $group->pending_summary }}</p>
-                                @if(data_get($group->payload, 'automatic_cte.reason'))
-                                    <p class="mt-2 text-xs text-warning-600">CT-e automático: {{ data_get($group->payload, 'automatic_cte.reason') }}</p>
-                                @endif
-                            </td>
-                            <td class="space-y-2 p-3">
+                                    <a href="{{ $this->resourceUrl('trips', $group->viagem_id) }}">Viagem {{ $group->viagem->numero_viagem ?: '#'.$group->viagem_id }} <x-filament::icon icon="heroicon-m-arrow-up-right" /></a>
+                                @else <span>Viagem não criada</span> @endif
+                                <span class="dc-timestamp">{{ $group->created_at?->format('d/m · H:i') }}</span>
+                            </div>
+                            @if($group->integrado)<p class="dc-inline-message">{{ $group->integrado->nome }}</p>@endif
+                            <div class="dc-related-requests">
                                 @forelse($group->dashboardRequests as $request)
-                                    <div><x-filament::link :href="$this->resourceUrl('requests', $request->id)">#{{ $request->id }} — {{ $this->statusLabel($request->status) }}</x-filament::link>
-                                    </div>
-                                @empty Sem solicitação @endforelse
-                                @foreach($group->dashboardDocuments as $document)
-                                    <p class="text-xs">{{ $document->tipo_documento?->value }} nº {{ $document->numero_documento }} — {{ $money($document->valor_liquido) }} líquido</p>
-                                @endforeach
-                            </td>
-                        </tr>
-                    @empty <tr><td colspan="6" class="p-4 text-gray-500">Nenhum grupo no período.</td></tr> @endforelse
-                </tbody>
-            </table>
-        </div>
-    </x-filament::section>
+                                    <a href="{{ $this->resourceUrl('requests', $request->id) }}">Solicitação #{{ $request->id }} · {{ $this->statusLabel($request->status) }}</a>
+                                @empty <span class="dc-timestamp">Sem solicitação de CT-e</span> @endforelse
+                            </div>
+                            @foreach($group->dashboardDocuments as $document)
+                                <div class="dc-document-line"><x-filament::icon icon="heroicon-o-check-badge" /><span>{{ $document->tipo_documento?->value }} nº {{ $document->numero_documento }}</span><strong>{{ $money($document->valor_liquido) }}</strong></div>
+                            @endforeach
+                            @if(data_get($group->payload, 'automatic_cte.reason'))
+                                <p class="dc-inline-message" data-tone="warning">{{ data_get($group->payload, 'automatic_cte.reason') }}</p>
+                            @elseif($group->status !== 'trip_created')
+                                <p class="dc-inline-message">{{ $group->pending_summary }}</p>
+                            @endif
+                        </article>
+                    @empty
+                        <x-document-control.empty icon="heroicon-o-link" title="Nenhum grupo no período" description="Os pares de venda e remessa aparecerão aqui assim que forem identificados." />
+                    @endforelse
+                </div>
+                <x-slot:footer>Cada grupo mantém o vínculo entre as notas de origem, a viagem e os documentos emitidos.</x-slot:footer>
+            </x-document-control.panel>
 
-    <div class="grid gap-4 xl:grid-cols-2">
-        <x-filament::section heading="Últimos 5 e-mails recebidos">
-            <ul class="divide-y divide-gray-200 dark:divide-white/10">
-                @forelse($dashboard['recentEmails'] as $email)
-                    <li class="space-y-1 py-3">
-                        <x-filament::link :href="$this->resourceUrl('emails', $email->id)">{{ $email->subject ?: '(Sem assunto)' }}</x-filament::link>
-                        <p class="text-xs text-gray-500">{{ $email->created_at?->format('d/m/Y H:i') }} · {{ $this->statusLabel($email->status) }}</p>
-                        @if($email->error_message)<p class="text-sm text-danger-600">{{ $email->error_message }}</p>@endif
-                    </li>
-                @empty <li class="py-3 text-gray-500">Nenhum e-mail no período.</li> @endforelse
-            </ul>
-        </x-filament::section>
-        <x-filament::section heading="Últimas 5 notas recebidas">
-            <ul class="divide-y divide-gray-200 dark:divide-white/10">
-                @forelse($dashboard['recentNotes'] as $note)
-                    <li class="space-y-1 py-3">
-                        <x-filament::link :href="$this->resourceUrl('notes', $note->id)">Nota {{ $note->numero_nota }} — {{ match($note->tipo_documento) { 'sale' => 'Venda', 'remittance' => 'Remessa', default => 'Não classificada' } }}</x-filament::link>
-                        <p class="text-xs text-gray-500">{{ $note->created_at?->format('d/m/Y H:i') }} · {{ $this->statusLabel($note->status) }}</p>
-                        <p class="text-sm">{{ $note->pending_summary }}</p>
-                    </li>
-                @empty <li class="py-3 text-gray-500">Nenhuma nota no período.</li> @endforelse
-            </ul>
-        </x-filament::section>
-    </div>
-
-    <x-filament::section heading="Últimas 5 solicitações de CT-e">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead><tr class="border-b border-gray-200 dark:border-white/10">
-                    @foreach(['Solicitação', 'Viagem / veículo', 'Status', 'Envio / resposta', 'Documentos / erro'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach
-                </tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
+            <x-document-control.panel class="dc-feed-card" title="Solicitações de CT-e" description="Últimas 5 solicitações · acompanhe o retorno" icon="heroicon-o-paper-airplane" :href="$this->resourceUrl('requests')">
+                <div class="dc-list">
                     @forelse($dashboard['recentRequests'] as $request)
-                        <tr>
-                            <td class="p-3"><x-filament::link :href="$this->resourceUrl('requests', $request->id)">#{{ $request->id }}</x-filament::link><p class="text-xs text-gray-500">{{ $request->created_at?->format('d/m/Y H:i') }}</p></td>
-                            <td class="p-3">{{ $request->viagem?->numero_viagem ?? '—' }}<p>{{ $request->viagem?->veiculo?->placa ?? '—' }}</p></td>
-                            <td class="p-3"><x-filament::badge>{{ $this->statusLabel($request->status) }}</x-filament::badge></td>
-                            <td class="p-3"><p>Envio: {{ $request->sent_at?->format('d/m/Y H:i') ?? '—' }}</p><p>Resposta: {{ $request->last_response_at?->format('d/m/Y H:i') ?? '—' }}</p></td>
-                            <td class="p-3">{{ $request->documentosFrete->pluck('numero_documento')->implode(', ') ?: 'Sem documento de frete' }}
-                                @if($request->error_message)<p class="text-danger-600">{{ $request->error_message }}</p>@endif
-                            </td>
-                        </tr>
-                    @empty <tr><td colspan="5" class="p-4 text-gray-500">Nenhuma solicitação no período.</td></tr> @endforelse
-                </tbody>
-            </table>
+                        <article class="dc-item">
+                            <div class="dc-item-top">
+                                <a href="{{ $this->resourceUrl('requests', $request->id) }}" class="dc-item-title">Solicitação #{{ $request->id }}</a>
+                                <x-document-control.status :status="$request->status" :label="$this->statusLabel($request->status)" />
+                            </div>
+                            <div class="dc-meta">
+                                <span><x-filament::icon icon="heroicon-o-truck" /> {{ $request->viagem?->veiculo?->placa ?? 'Sem veículo' }}</span>
+                                @if($request->viagem)<a href="{{ $this->resourceUrl('trips', $request->viagem_id) }}">Viagem {{ $request->viagem->numero_viagem ?: '#'.$request->viagem_id }}</a>@endif
+                                <span class="dc-timestamp">{{ $request->created_at?->format('d/m · H:i') }}</span>
+                            </div>
+                            <div class="dc-meta">
+                                <span>Envio: {{ $request->sent_at?->format('d/m H:i') ?? 'aguardando' }}</span>
+                                <span>Retorno: {{ $request->last_response_at?->format('d/m H:i') ?? 'aguardando' }}</span>
+                            </div>
+                            @forelse($request->documentosFrete as $document)
+                                <div class="dc-document-line"><x-filament::icon icon="heroicon-o-check-badge" /><span>{{ $document->tipo_documento?->value }} nº {{ $document->numero_documento }}</span><strong>{{ $money($document->valor_liquido) }}</strong></div>
+                            @empty <p class="dc-inline-message">Nenhum documento de frete vinculado.</p> @endforelse
+                            @if($request->error_message)<p class="dc-inline-message" data-tone="danger">{{ $request->error_message }}</p>@endif
+                        </article>
+                    @empty
+                        <x-document-control.empty icon="heroicon-o-paper-airplane" title="Nenhuma solicitação no período" description="Acompanhe aqui o envio automático e os CT-es recebidos em resposta." />
+                    @endforelse
+                </div>
+                <x-slot:footer>Abra uma solicitação para consultar as notas, as mensagens e o resultado da emissão.</x-slot:footer>
+            </x-document-control.panel>
         </div>
-    </x-filament::section>
 
-    <x-filament::section heading="Valores das viagens por veículo" description="Viagens não ignoradas originadas de grupos de notas, pela competência. Cada documento é contado uma única vez, sem rateio entre viagens.">
-        <div class="mb-4 flex flex-wrap gap-6 text-sm">
-            <p>Viagens: <strong>{{ $dashboard['financial']['trips'] }}</strong></p>
-            <p>Documentos: <strong>{{ $dashboard['financial']['documents'] }}</strong></p>
-            <p>Bruto: <strong>{{ $money($dashboard['financial']['total']) }}</strong></p>
-            <p>ICMS: <strong>{{ $money($dashboard['financial']['tax']) }}</strong></p>
-            <p>Líquido: <strong>{{ $money($dashboard['financial']['net']) }}</strong></p>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead><tr class="border-b border-gray-200 dark:border-white/10">@foreach(['Veículo', 'Viagens', 'Km pagos', 'Documentos', 'Bruto', 'ICMS', 'Líquido'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach</tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
-                    @forelse($dashboard['financial']['vehicles'] as $row)
-                        <tr><td class="p-3">{{ $row['label'] }}</td><td class="p-3">{{ $row['trips'] }}</td><td class="p-3">{{ number_format($row['km'], 1, ',', '.') }}</td><td class="p-3">{{ $row['documents'] }}</td><td class="p-3">{{ $money($row['total']) }}</td><td class="p-3">{{ $money($row['tax']) }}</td><td class="p-3 font-semibold">{{ $money($row['net']) }}</td></tr>
-                    @empty <tr><td colspan="7" class="p-4 text-gray-500">Nenhuma viagem no período.</td></tr> @endforelse
-                </tbody>
-            </table>
-        </div>
-    </x-filament::section>
+        <div class="dc-columns">
+            <x-document-control.panel title="O que precisa de atenção" :description="$activeQueues ? $activeQueues.' etapas com pendências no período' : 'Tudo em dia nas etapas monitoradas'" icon="heroicon-o-queue-list">
+                <div class="dc-queue">
+                    @foreach($pendingLabels as $key => $pending)
+                        @php $count = $dashboard['pending'][$key]; @endphp
+                        <details class="dc-queue-row" data-clear="{{ $count ? 'false' : 'true' }}" data-severity="{{ in_array($key, ['completed_without_document', 'failed_requests']) ? 'danger' : 'warning' }}">
+                            <summary>
+                                <span class="dc-queue-icon"><x-filament::icon :icon="$count ? $pending['icon'] : 'heroicon-o-check'" /></span>
+                                <span><span class="dc-queue-label">{{ $pending['label'] }}</span><span class="dc-queue-hint">{{ $count ? $pending['hint'] : 'Nenhuma pendência nesta etapa' }}</span></span>
+                                <span class="dc-queue-count dc-number">{{ $count }}</span>
+                                <x-filament::icon icon="heroicon-m-chevron-right" class="dc-queue-chevron" />
+                            </summary>
+                            <div class="dc-queue-records">
+                                @forelse($dashboard['pendingRecords'][$key] as $record)
+                                    @php
+                                        $entity = match($key) { 'unpaired_notes' => 'notes', 'groups_without_trip' => 'groups', 'trips_without_request' => 'trips', default => 'requests' };
+                                        $reference = match($key) { 'unpaired_notes' => 'Nota '.$record->numero_nota, 'groups_without_trip' => 'Grupo #'.$record->id, 'trips_without_request' => 'Viagem '.($record->numero_viagem ?: '#'.$record->id), default => 'Solicitação #'.$record->id };
+                                    @endphp
+                                    <a href="{{ $this->resourceUrl($entity, $record->id) }}"><span>{{ $reference }}</span><span class="dc-timestamp">{{ $record->created_at?->format('d/m H:i') }}</span></a>
+                                @empty <span class="dc-timestamp">Nenhum registro para tratar.</span> @endforelse
+                            </div>
+                        </details>
+                    @endforeach
+                </div>
+                <x-slot:footer>Expanda uma etapa para acessar até 5 pendências mais antigas. Uma operação pode aparecer em mais de uma etapa.</x-slot:footer>
+            </x-document-control.panel>
 
-    <x-filament::section heading="Valores por agrupamento / documento de transporte" description="Até 20 agrupamentos com maior valor líquido. CT-es compartilhados são contabilizados uma vez no agrupamento, sem atribuir seu valor integral a cada viagem.">
-        <p class="mb-3 text-sm text-gray-500">{{ $dashboard['financial']['group_count'] }} agrupamento(s) no período.</p>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead><tr class="border-b border-gray-200 dark:border-white/10">@foreach(['Agrupamento', 'Veículos', 'Viagens', 'Números dos documentos', 'Bruto', 'Líquido'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach</tr></thead>
-                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
-                    @forelse($dashboard['financial']['groups'] as $row)
-                        <tr><td class="p-3">{{ $row['label'] }}</td><td class="p-3">{{ $row['vehicles'] ?: '—' }}</td><td class="p-3">{{ $row['trips'] }}</td><td class="p-3">{{ $row['numbers'] ?: 'Sem documento' }}</td><td class="p-3">{{ $money($row['total']) }}</td><td class="p-3 font-semibold">{{ $money($row['net']) }}</td></tr>
-                    @empty <tr><td colspan="6" class="p-4 text-gray-500">Nenhum agrupamento no período.</td></tr> @endforelse
-                </tbody>
-            </table>
+            <div x-data="{ activity: 'emails' }">
+                <x-document-control.panel title="Últimos recebimentos" description="Os 5 registros mais recentes de cada tipo" icon="heroicon-o-inbox-arrow-down">
+                    <x-slot:menu>
+                        <div class="dc-tabs" aria-label="Tipo de recebimento">
+                            <button type="button" class="dc-tab" :aria-pressed="activity === 'emails'" @click="activity = 'emails'">E-mails</button>
+                            <button type="button" class="dc-tab" :aria-pressed="activity === 'notes'" @click="activity = 'notes'">Notas</button>
+                        </div>
+                    </x-slot:menu>
+                    <div x-show="activity === 'emails'" class="dc-list">
+                        @forelse($dashboard['recentEmails'] as $email)
+                            <article class="dc-item dc-activity">
+                                <span class="dc-heading-icon"><x-filament::icon icon="heroicon-o-envelope" /></span>
+                                <div class="dc-activity-content">
+                                    <a href="{{ $this->resourceUrl('emails', $email->id) }}" class="dc-item-title">{{ $email->subject ?: '(Sem assunto)' }}</a>
+                                    <div class="dc-activity-meta"><x-document-control.status :status="$email->status" :label="$this->statusLabel($email->status)" /><span class="dc-timestamp">{{ $email->created_at?->format('d/m · H:i') }}</span></div>
+                                    @if($email->error_message)<p class="dc-inline-message" data-tone="danger">{{ $email->error_message }}</p>@endif
+                                </div>
+                            </article>
+                        @empty <x-document-control.empty title="Nenhum e-mail no período" /> @endforelse
+                    </div>
+                    <div x-show="activity === 'notes'" x-cloak class="dc-list">
+                        @forelse($dashboard['recentNotes'] as $note)
+                            <article class="dc-item dc-activity">
+                                <span class="dc-heading-icon"><x-filament::icon icon="heroicon-o-document-text" /></span>
+                                <div class="dc-activity-content">
+                                    <a href="{{ $this->resourceUrl('notes', $note->id) }}" class="dc-item-title">Nota {{ $note->numero_nota }} · {{ match($note->tipo_documento) { 'sale' => 'Venda', 'remittance' => 'Remessa', default => 'Não classificada' } }}</a>
+                                    <div class="dc-activity-meta"><x-document-control.status :status="$note->status" :label="$this->statusLabel($note->status)" /><span class="dc-timestamp">{{ $note->created_at?->format('d/m · H:i') }}</span></div>
+                                    <p class="dc-inline-message">{{ $note->pending_summary }}</p>
+                                </div>
+                            </article>
+                        @empty <x-document-control.empty title="Nenhuma nota no período" /> @endforelse
+                    </div>
+                    <x-slot:footer>
+                        <a x-show="activity === 'emails'" href="{{ $this->resourceUrl('emails') }}" class="dc-text-link">Todos os e-mails <x-filament::icon icon="heroicon-m-arrow-right" /></a>
+                        <a x-show="activity === 'notes'" x-cloak href="{{ $this->resourceUrl('notes') }}" class="dc-text-link">Todas as notas <x-filament::icon icon="heroicon-m-arrow-right" /></a>
+                    </x-slot:footer>
+                </x-document-control.panel>
+            </div>
         </div>
-    </x-filament::section>
+
+        <section aria-label="Visão financeira">
+            <div class="dc-section-title">
+                <div><h2>Visão financeira</h2><p>Valores das viagens originadas dos grupos de notas, pela competência.</p></div>
+                <span class="dc-badge dc-tone-neutral"><x-filament::icon icon="heroicon-o-shield-check" /> Sem duplicar CT-es compartilhados</span>
+            </div>
+            <div class="dc-finance-stats">
+                <div class="dc-finance-stat"><span>Viagens no período</span><strong>{{ number_format($dashboard['financial']['trips'], 0, ',', '.') }}</strong><small>{{ $dashboard['financial']['documents'] }} documentos de frete</small></div>
+                <div class="dc-finance-stat"><span>Frete bruto</span><strong>{{ $money($dashboard['financial']['total']) }}</strong><small>Documentos vinculados às viagens</small></div>
+                <div class="dc-finance-stat"><span>ICMS</span><strong>{{ $money($dashboard['financial']['tax']) }}</strong><small>Imposto dos documentos</small></div>
+                <div class="dc-finance-stat" data-highlight><span>Frete líquido</span><strong>{{ $money($dashboard['financial']['net']) }}</strong><small>Bruto menos ICMS</small></div>
+            </div>
+            <div class="dc-columns">
+                <x-document-control.panel title="Valores das viagens por veículo" description="Consolidado de viagens e documentos" icon="heroicon-o-truck">
+                    @if($dashboard['financial']['vehicles']->isNotEmpty())
+                        <div class="dc-table-wrap">
+                            <table class="dc-table">
+                                <thead><tr><th scope="col">Veículo / operação</th><th scope="col" class="dc-money">Km pagos</th><th scope="col" class="dc-money">Bruto</th><th scope="col" class="dc-money">ICMS</th><th scope="col" class="dc-money">Líquido</th></tr></thead>
+                                <tbody>
+                                    @foreach($dashboard['financial']['vehicles'] as $row)
+                                        <tr><td><strong>{{ $row['label'] }}</strong><small>{{ $row['trips'] }} viagens · {{ $row['documents'] }} docs.</small></td><td class="dc-money">{{ number_format($row['km'], 1, ',', '.') }}</td><td class="dc-money">{{ $money($row['total']) }}</td><td class="dc-money">{{ $money($row['tax']) }}</td><td class="dc-money dc-net">{{ $money($row['net']) }}</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else <x-document-control.empty icon="heroicon-o-truck" title="Nenhuma viagem no período" description="Os valores aparecerão quando houver viagens e documentos vinculados." /> @endif
+                </x-document-control.panel>
+
+                <x-document-control.panel title="Valores por agrupamento" :description="$dashboard['financial']['group_count'].' agrupamentos · até 20 maiores valores líquidos'" icon="heroicon-o-squares-plus">
+                    @if($dashboard['financial']['groups']->isNotEmpty())
+                        <div class="dc-table-wrap">
+                            <table class="dc-table">
+                                <thead><tr><th scope="col">Agrupamento</th><th scope="col">Documentos</th><th scope="col" class="dc-money">Bruto</th><th scope="col" class="dc-money">Líquido</th></tr></thead>
+                                <tbody>
+                                    @foreach($dashboard['financial']['groups'] as $row)
+                                        <tr><td><strong>{{ $row['label'] }}</strong><small>{{ $row['vehicles'] ?: 'Sem veículo' }} · {{ $row['trips'] }} viagens</small></td><td class="dc-document-numbers">{{ $row['numbers'] ?: 'Sem documento' }}</td><td class="dc-money">{{ $money($row['total']) }}</td><td class="dc-money dc-net">{{ $money($row['net']) }}</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else <x-document-control.empty icon="heroicon-o-squares-plus" title="Nenhum agrupamento no período" /> @endif
+                    <x-slot:footer>Agrupamento pelo documento de transporte. Cada CT-e é contado uma vez, sem rateio por viagem.</x-slot:footer>
+                </x-document-control.panel>
+            </div>
+        </section>
+
+        <details class="dc-methodology">
+            <summary>Como os indicadores são calculados</summary>
+            <p>Período aplicado: {{ \Carbon\CarbonImmutable::parse($this->appliedPeriod[0])->format('d/m/Y') }} a {{ \Carbon\CarbonImmutable::parse($this->appliedPeriod[1])->format('d/m/Y') }}. Contagens, pendências e registros recentes usam a data de entrada no sistema. Os valores usam a competência das viagens não ignoradas e incluem documentos vinculados mesmo quando recebidos depois. Solicitações e valores consideram somente o fluxo de notas recebidas.</p>
+        </details>
+    </div>
 </x-filament-panels::page>

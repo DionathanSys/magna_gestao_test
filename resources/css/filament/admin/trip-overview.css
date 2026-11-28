@@ -1,0 +1,17 @@
+.trip-overview section[id] { scroll-margin-top: 90px; min-width: 0; }
+.trip-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-navigation .dc-note-link { padding: 9px 12px; background: var(--dc-surface); }
+.trip-navigation .dc-note-link span { padding: 1px 6px; border-radius: 5px; background: var(--dc-subtle); }
+.trip-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding: 22px; }
+.trip-details dt { color: var(--dc-muted); font-size: 11px; }
+.trip-details dd { margin-top: 5px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.trip-notice { margin: 0 22px 20px; padding: 12px; border-radius: 8px; background: var(--dc-warning-soft); }
+.trip-key { margin-top: 8px; font-size: 10px; color: var(--dc-muted); overflow-wrap: anywhere; font-family: monospace; }
+.trip-comment { margin-top: 10px; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trip-overview .dc-related-requests a { display: inline-flex; align-items: center; gap: 5px; }
+.trip-overview .dc-related-requests svg, .trip-overview .dc-activity-content > a svg { display: inline; width: 13px; height: 13px; }
+.trip-overview .dc-finance-stats { margin-bottom: 0; }
+@media (max-width: 639px) {
+    .trip-details { padding: 16px; gap: 16px; }
+    .trip-notice { margin-left: 16px; margin-right: 16px; }
+}

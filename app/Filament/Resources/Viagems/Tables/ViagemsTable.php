@@ -60,6 +60,7 @@ class ViagemsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->recordUrl(fn (Viagem $record): string => ViagemResource::getUrl('view', ['record' => $record]))
             ->modifyQueryUsing(function (Builder $query) {
                 $query->select('viagens.*')
                     ->selectSub(
@@ -130,7 +131,8 @@ class ViagemsTable
                     ->width('1%')
                     ->sortable()
                     ->weight(FontWeight::Bold)
-                    ->disabledClick(),
+                    ->url(fn (Viagem $record): string => ViagemResource::getUrl('view', ['record' => $record]))
+                    ->color('primary'),
                 TextColumn::make('numero_interno')
                     ->label('Nº Interno')
                     ->width('1%')

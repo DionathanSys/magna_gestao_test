@@ -27,6 +27,7 @@ class ShipmentDocumentGroupInfolist
                         TextEntry::make('pending_summary')->label('O que falta'),
                         TextEntry::make('sale_number')->label('Nota Venda')->placeholder('-'),
                         TextEntry::make('remittance_number')->label('Nota Remessa')->placeholder('-'),
+                        TextEntry::make('placa_documento')->label('Placa do documento')->placeholder('-'),
                         TextEntry::make('integrado.nome')->label('Integrado')->placeholder('-'),
                         TextEntry::make('viagem.numero_viagem')->label('Viagem')->placeholder('-')
                             ->url(fn (ShipmentDocumentGroup $record): ?string => $record->viagem_id ? ViagemResource::getUrl('view', ['record' => $record->viagem_id]) : null),

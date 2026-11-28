@@ -10,7 +10,6 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -20,6 +19,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Malzariey\FilamentDaterangepickerFilter\Filters\DateRangeFilter;
 
 class ShipmentDocumentGroupsTable
 {
@@ -32,6 +32,7 @@ class ShipmentDocumentGroupsTable
                 TextColumn::make('id')->label('ID')->sortable()->toggleable(),
                 TextColumn::make('sale_number')->label('Nota Venda')->placeholder('-')->toggleable(),
                 TextColumn::make('remittance_number')->label('Nota Remessa')->placeholder('-')->toggleable(),
+                TextColumn::make('placa_documento')->label('Placa do documento')->placeholder('-')->toggleable(),
                 TextColumn::make('integrado.nome')->label('Integrado')->placeholder('-')->wrap()->toggleable(),
                 TextColumn::make('status')->label('Status')->badge()->toggleable(),
                 TextColumn::make('pending_summary')->label('O que falta')->wrap()->toggleable(),
@@ -93,50 +94,16 @@ class ShipmentDocumentGroupsTable
                         false: fn (Builder $query): Builder => $query->whereNull('viagem_id'),
                         blank: fn (Builder $query): Builder => $query,
                     ),
-                Filter::make('created_at')
+                DateRangeFilter::make('created_at')
                     ->label('Criado em')
-                    ->schema([
-                        DatePicker::make('created_from')->label('De'),
-                        DatePicker::make('created_until')->label('Até'),
-                    ])
-                    ->indicateUsing(function (array $data): array {
-                        $indicators = [];
-
-                        if (filled($data['created_from'] ?? null)) {
-                            $indicators[] = 'Criado de: '.$data['created_from'];
-                        }
-
-                        if (filled($data['created_until'] ?? null)) {
-                            $indicators[] = 'Criado até: '.$data['created_until'];
-                        }
-
-                        return $indicators;
-                    })
-                    ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['created_from'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date))
-                        ->when($data['created_until'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date))),
-                Filter::make('matched_at')
+                    ->autoApply()
+                    ->firstDayOfWeek(0)
+                    ->alwaysShowCalendar(),
+                DateRangeFilter::make('matched_at')
                     ->label('Pareado em')
-                    ->schema([
-                        DatePicker::make('matched_from')->label('De'),
-                        DatePicker::make('matched_until')->label('Até'),
-                    ])
-                    ->indicateUsing(function (array $data): array {
-                        $indicators = [];
-
-                        if (filled($data['matched_from'] ?? null)) {
-                            $indicators[] = 'Pareado de: '.$data['matched_from'];
-                        }
-
-                        if (filled($data['matched_until'] ?? null)) {
-                            $indicators[] = 'Pareado até: '.$data['matched_until'];
-                        }
-
-                        return $indicators;
-                    })
-                    ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['matched_from'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('matched_at', '>=', $date))
-                        ->when($data['matched_until'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('matched_at', '<=', $date))),
+                    ->autoApply()
+                    ->firstDayOfWeek(0)
+                    ->alwaysShowCalendar(),
             ])
             ->recordActions([
                 Action::make('reprocessar_viagem')

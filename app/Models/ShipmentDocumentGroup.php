@@ -39,6 +39,14 @@ class ShipmentDocumentGroup extends Model
         return $this->hasOne(CteEmailRequest::class);
     }
 
+    protected function placaDocumento(): Attribute
+    {
+        return Attribute::make(
+            get: fn (): ?string => $this->remittanceDocument?->placa_transportador
+                ?: $this->saleDocument?->placa_transportador,
+        );
+    }
+
     protected function pendingSummary(): Attribute
     {
         return Attribute::make(

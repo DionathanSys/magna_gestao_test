@@ -12,6 +12,13 @@ class RegistrarDocumentoFrete
     {
         $this->validate($data);
 
+        if (filled($data['chave_cte'] ?? null)) {
+            return Models\DocumentoFrete::query()->firstOrCreate(
+                ['chave_cte' => $data['chave_cte']],
+                $data,
+            );
+        }
+
         if ($this->existsDocumento($data)) {
             Log::alert('Documento de frete nº '.$data['numero_documento'].' já cadastrado.', [
                 'data' => $data,
@@ -36,6 +43,7 @@ class RegistrarDocumentoFrete
             'valor_total' => 'required|numeric|min:0',
             'valor_icms' => 'nullable|numeric|min:0',
             'tipo_documento' => 'required',
+            'chave_cte' => ['nullable', 'string', 'regex:/^[0-9]{44}$/'],
         ], [
             'veiculo_id.required' => 'O campo Veículo é obrigatório.',
             'veiculo_id.exists' => 'O veículo informado não existe.',

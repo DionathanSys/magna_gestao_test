@@ -37,6 +37,12 @@ class DocumentoFreteService
                 return;
             }
 
+            if (! $documentoFrete->wasRecentlyCreated) {
+                $this->setSuccess('Documento de frete já registrado com esta chave de acesso.');
+
+                return $documentoFrete;
+            }
+
             $this->setSuccess('Documento registrado com sucesso.');
 
             VincularRegistroResultadoJob::dispatch($documentoFrete->id, Models\DocumentoFrete::class);

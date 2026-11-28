@@ -40,6 +40,11 @@ class CteReturnDocumentService
             $this->requestService->markProcessing($request);
 
             $parsed = $this->parser->parse($attachment->disk, $attachment->path);
+
+            if (! is_string($parsed['chave_cte'] ?? null) || ! preg_match('/^[0-9]{44}$/', $parsed['chave_cte'])) {
+                throw new RuntimeException('XML de CT-e sem chave de acesso válida de 44 dígitos.');
+            }
+
             $viagem = $request->viagem()->with('veiculo')->firstOrFail();
 
             $documentoFrete = [
@@ -52,6 +57,7 @@ class CteReturnDocumentService
                     ?? $parsed['emitente_nome']
                     ?? 'EMISSOR CT-E',
                 'numero_documento' => $parsed['numero_cte'] ?? $parsed['chave_cte'],
+                'chave_cte' => $parsed['chave_cte'],
                 'documento_transporte' => $request->documento_transporte,
                 'data_emissao' => $parsed['emitido_em']?->format('Y-m-d H:i:s') ?? now()->format('Y-m-d H:i:s'),
                 'valor_total' => $parsed['valor_total'] > 0 ? $parsed['valor_total'] : $parsed['valor_receber'],
@@ -79,13 +85,21 @@ class CteReturnDocumentService
                 ));
             }
 
+            if (($createdDocument->viagem_id !== null && (int) $createdDocument->viagem_id !== (int) $request->viagem_id)
+                || ($createdDocument->cte_email_request_id !== null && (int) $createdDocument->cte_email_request_id !== (int) $request->id)) {
+                throw new RuntimeException('O CT-e desta chave de acesso já está vinculado a outra viagem ou solicitação.');
+            }
+
             $createdDocument->update(['cte_email_request_id' => $request->id]);
+
+            unset($metadata['error_message']);
 
             $attachment->update([
                 'status' => 'processed',
                 'metadata' => [
                     ...$metadata,
                     'cte_return' => 'document_created',
+                    'documento_frete_id' => $createdDocument->id,
                     'tipo_documento' => $documentoFrete['tipo_documento']->value,
                     'documento_transporte' => $request->documento_transporte,
                     'numero_documento' => $documentoFrete['numero_documento'],

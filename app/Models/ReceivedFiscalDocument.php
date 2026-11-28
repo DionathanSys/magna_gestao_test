@@ -82,7 +82,7 @@ class ReceivedFiscalDocument extends Model
                     return 'Aguardando documento par para montar a carga';
                 }
 
-                return 'Pareado ou concluido';
+                return 'Par identificado; acompanhe a viagem e a emissão no grupo de notas';
             }
         );
     }

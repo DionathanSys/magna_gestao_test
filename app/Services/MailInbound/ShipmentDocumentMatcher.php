@@ -17,6 +17,10 @@ class ShipmentDocumentMatcher
             }
 
             if ($document->tipo_documento === 'sale') {
+                if (! $document->referenced_nfe_key) {
+                    return null;
+                }
+
                 $remittance = ReceivedFiscalDocument::query()
                     ->where('tipo_documento', 'remittance')
                     ->where('chave_nfe', $document->referenced_nfe_key)
@@ -31,9 +35,14 @@ class ShipmentDocumentMatcher
             }
 
             if ($document->tipo_documento === 'remittance') {
+                if (! $document->chave_nfe || ! $document->referenced_sale_number) {
+                    return null;
+                }
+
                 $sale = ReceivedFiscalDocument::query()
                     ->where('tipo_documento', 'sale')
                     ->where('numero_nota', $document->referenced_sale_number)
+                    ->where('referenced_nfe_key', $document->chave_nfe)
                     ->where('status', '!=', 'cancelled')
                     ->first();
 
@@ -50,7 +59,7 @@ class ShipmentDocumentMatcher
 
     protected function upsertGroup(ReceivedFiscalDocument $sale, ReceivedFiscalDocument $remittance): ShipmentDocumentGroup
     {
-        $group = ShipmentDocumentGroup::query()->updateOrCreate(
+        $group = ShipmentDocumentGroup::query()->firstOrCreate(
             [
                 'sale_document_id' => $sale->id,
                 'remittance_document_id' => $remittance->id,
@@ -67,8 +76,12 @@ class ShipmentDocumentMatcher
             ]
         );
 
-        if ($group->status === 'matched' && ! $group->viagem_id) {
-            event(new ShipmentDocumentsMatched($group->id));
+        if (! $group->integrado_id && $remittance->integrado_id) {
+            $group->update(['integrado_id' => $remittance->integrado_id]);
+        }
+
+        if ($group->status !== 'cancelled' && ! $group->viagem_id) {
+            DB::afterCommit(fn () => event(new ShipmentDocumentsMatched($group->id)));
         }
 
         return $group;

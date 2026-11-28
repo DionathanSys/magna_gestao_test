@@ -26,7 +26,13 @@ class ShipmentTripService
 
     public function createFromGroup(int $groupId): void
     {
+        DB::transaction(fn () => $this->createFromLockedGroup($groupId));
+    }
+
+    protected function createFromLockedGroup(int $groupId): void
+    {
         $group = ShipmentDocumentGroup::query()
+            ->lockForUpdate()
             ->with([
                 'integrado:id,km_rota',
                 'saleDocument.xmlAttachment',
@@ -37,6 +43,10 @@ class ShipmentTripService
             ->findOrFail($groupId);
 
         $payload = collect($group->payload ?? []);
+
+        if (! $group->saleDocument || ! $group->remittanceDocument) {
+            return;
+        }
 
         if ($group->viagem_id && $group->viagem()->exists()) {
             $this->dispatchAutomaticCteRequest($group->id);

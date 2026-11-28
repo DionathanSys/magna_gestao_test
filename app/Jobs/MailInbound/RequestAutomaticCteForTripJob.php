@@ -54,7 +54,9 @@ class RequestAutomaticCteForTripJob implements ShouldQueue
         $request = null;
         $reason = null;
 
-        if ($group->status === 'cancelled') {
+        if (! $group->saleDocument || ! $group->remittanceDocument) {
+            $reason = 'o par obrigatório de venda e remessa está incompleto';
+        } elseif ($group->status === 'cancelled') {
             $reason = 'o grupo de documentos está cancelado';
         } elseif ($viagem->ignorar) {
             $reason = 'a viagem está marcada para ignorar';
@@ -69,9 +71,16 @@ class RequestAutomaticCteForTripJob implements ShouldQueue
                 $reason = 'o município do integrado foi identificado como Guatambu';
             } else {
                 try {
-                    $request = Cache::lock('cte:auto:shipment-group:'.$group->id, 30)->block(10, function () use ($group, $viagem, $integrado, $cteService, $queueService): ?CteEmailRequest {
+                    $lockKey = 'cte:auto:trip:'.hash('sha256', $viagem->documento_transporte ?: 'viagem:'.$viagem->id);
+                    $request = Cache::lock($lockKey, 120)->block(10, function () use ($group, $viagem, $integrado, $cteService, $queueService): ?CteEmailRequest {
                         $existingRequest = CteEmailRequest::query()
-                            ->where('viagem_id', $viagem->id)
+                            ->where(function ($query) use ($viagem): void {
+                                $query->where('viagem_id', $viagem->id);
+
+                                if ($viagem->documento_transporte) {
+                                    $query->orWhere('documento_transporte', $viagem->documento_transporte);
+                                }
+                            })
                             ->where('status', '!=', 'cancelled')
                             ->latest('id')
                             ->first();
@@ -124,6 +133,16 @@ class RequestAutomaticCteForTripJob implements ShouldQueue
             }
         }
 
+        $group->update([
+            'payload' => array_replace($group->fresh()->payload ?? [], [
+                'automatic_cte' => [
+                    'checked_at' => now()->toIso8601String(),
+                    'request_id' => $request?->id,
+                    'reason' => $reason,
+                ],
+            ]),
+        ]);
+
         $alertService->dispatch($viagem, $request, $reason);
 
         Log::info('Processamento automático de CTe da viagem finalizado', [
@@ -143,6 +162,16 @@ class RequestAutomaticCteForTripJob implements ShouldQueue
             ->first();
 
         if ($group?->viagem) {
+            $group->update([
+                'payload' => array_replace($group->payload ?? [], [
+                    'automatic_cte' => [
+                        'checked_at' => now()->toIso8601String(),
+                        'request_id' => $request?->id,
+                        'reason' => 'Falha ao preparar solicitação automática: '.$exception->getMessage(),
+                    ],
+                ]),
+            ]);
+
             app(ViagemBugioTelegramAlertService::class)->dispatch(
                 $group->viagem,
                 $request,

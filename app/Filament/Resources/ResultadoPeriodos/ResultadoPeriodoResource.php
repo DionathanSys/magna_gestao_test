@@ -29,6 +29,13 @@ use Filament\Tables\Table;
 
 class ResultadoPeriodoResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
+    public static function canAccess(): bool
+    {
+        return false;
+    }
+
     protected static ?string $model = ResultadoPeriodo::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

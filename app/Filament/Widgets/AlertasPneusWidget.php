@@ -8,6 +8,8 @@ use Filament\Widgets\Widget;
 
 class AlertasPneusWidget extends Widget
 {
+    protected static bool $isDiscovered = false;
+
     protected string $view = 'filament.widgets.alertas-pneus-widget';
 
     protected int|string|array $columnSpan = 'full';

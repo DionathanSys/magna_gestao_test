@@ -31,6 +31,13 @@ use UnitEnum;
 
 class CompraOrdemResource extends Resource
 {
+    protected static bool $shouldRegisterNavigation = false;
+
+    public static function canAccess(): bool
+    {
+        return false;
+    }
+
     protected static ?string $model = CompraOrdem::class;
 
     protected static string|UnitEnum|null $navigationGroup = 'Estoque';

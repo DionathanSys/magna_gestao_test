@@ -75,6 +75,16 @@ class VeiculoForm
                     ->columnSpanFull()
                     ->compact()
                     ->schema([
+                        TextInput::make('limite_manutencao_percentual')
+                            ->label('Limite de manutenção sobre faturamento')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->step(0.01)
+                            ->rules(['decimal:0,2'])
+                            ->suffix('%')
+                            ->columnSpan(3)
+                            ->helperText('Percentual máximo para bonificação. Em branco: sem limite configurado.'),
                         Select::make('informacoes_complementares.cliente')
                             ->label('Cliente')
                             ->columnSpan(2)

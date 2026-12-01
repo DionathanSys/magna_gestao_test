@@ -18,6 +18,7 @@ class Veiculo extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
+        'limite_manutencao_percentual' => 'decimal:2',
         'informacoes_complementares' => 'array',
     ];
 
